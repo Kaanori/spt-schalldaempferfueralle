@@ -4,21 +4,20 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>SchalldaempferFuerAlle</AssemblyName>
     <RootNamespace>SchalldaempferFuerAlle</RootNamespace>
+    <Version>2.0.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <NoWarn>$(NoWarn);CS1701;CS1702;NU1701</NoWarn>
-    <GameDir Condition="'$(GameDir)' == ''">/mnt/nvmegames/Games/SPT-416</GameDir>
-    <ServerDir Condition="'$(ServerDir)' == ''">$(GameDir)/SPT_Runtime</ServerDir>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Include="src/**/*.cs" />
   </ItemGroup>
 
-  <!-- HttpContext kommt aus ASP.NET Core, das der Server mitbringt. -->
+  <!-- HttpContext (used on the first client request) comes from ASP.NET Core, which the server ships with. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
@@ -30,11 +29,11 @@
     <Reference Include="SemanticVersioning"><HintPath>$(ServerDir)/SemanticVersioning.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
-  <!-- Nur mit -p:Installieren=true kopieren. -->
-  <Target Name="InsSpiel" AfterTargets="Build" Condition="'$(Installieren)' == 'true'">
+  <!-- Copied into the game only with -p:Install=true - a plain build has no side effects. -->
+  <Target Name="InstallToGame" AfterTargets="Build" Condition="'$(Install)' == 'true'">
     <MakeDir Directories="$(ServerDir)/user/mods/SchalldaempferFuerAlle" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ServerDir)/user/mods/SchalldaempferFuerAlle" />
-    <Message Importance="high" Text="-> user/mods/SchalldaempferFuerAlle/ (Server neu starten)" />
+    <Message Importance="high" Text="-> user/mods/SchalldaempferFuerAlle/ (restart the server)" />
   </Target>
 
 </Project>

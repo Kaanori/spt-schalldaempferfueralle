@@ -6,18 +6,18 @@ Adjusts the values of **all** suppressors at once – including those that other
 
 This mod was **programmed by Claude**, an AI assistant made by Anthropic.
 **Kaan was the tester**: Kaan has no programming background, played with the mod
-on SPT 4.1.6, reported what went wrong, and Claude fixed it. No human programmer
+on SPT 5.0.0, reported what went wrong, and Claude fixed it. No human programmer
 has reviewed the code. It is open source so anyone can check it — if you find a
 bug, please open an [issue](https://github.com/Kaanori/spt-schalldaempferfueralle/issues).
 
 ## Requirements
 
-- SPT 4.1.6 (server).
-- Replaces BetterSuppressors (no longer needed). Covers WTT-Armory and other mods' suppressors too.
+- SPT 5.0.0 (server). This version does not run on SPT 4.1 - see the older releases for that.
+- Replaces BetterSuppressors (no longer needed). Covers other mods' suppressors too.
 
 ## Installation
 
-1. Download `SchalldaempferFuerAlle-1.1.0.zip` from the [Releases](https://github.com/Kaanori/spt-schalldaempferfueralle/releases) page.
+1. Download `SchalldaempferFuerAlle-2.0.0.zip` from the [Releases](https://github.com/Kaanori/spt-schalldaempferfueralle/releases) page.
 2. Extract it **into your SPT game folder** (the folder that contains `EscapeFromTarkov.exe`).
    The ZIP already has the right layout; the mod ends up in `SPT_Runtime/user/mods/SchalldaempferFuerAlle/`.
    On Windows, make sure "Extract All" does not add an extra subfolder.
@@ -29,7 +29,7 @@ Delete the mod's files from `SPT_Runtime/user/mods/SchalldaempferFuerAlle/` (set
 
 ## Why this is needed
 
-**BetterSuppressors** only catches part of them – measured on 2026-09-20: **76 of 112** suppressors; the missing ones come from **WTT-Armory**, which loads later. It can also only set fixed values. Since 1.1.0 this mod does everything itself; **BetterSuppressors is no longer needed** (if it is still installed, its numbers are taken back).
+**BetterSuppressors** only catches part of them – measured on SPT 4.1: **76 of 112** suppressors; the missing ones come from **WTT-Armory**, which loads later. It can also only set fixed values. This mod does everything itself; **BetterSuppressors is no longer needed** (if it is still installed, its numbers are taken back).
 
 ## Settings: `config.json` next to the DLL
 
@@ -76,7 +76,7 @@ Without a `config.json` the mod reads BetterSuppressors' `config.json` (if prese
 
 ## Building from source
 
-Needs the .NET 10 SDK and an SPT 4.1.6 installation to build against.
+Needs the .NET 10 SDK and an SPT 5.0.0 installation (the server DLLs are referenced from there).
 
 ```bash
 ./build.sh             # Linux: build only

@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
 export PATH="$DOTNET_ROOT:$PATH"
 INSTALL=""
-if [ "${1:-}" = "--install" ]; then INSTALL="-p:Installieren=true"; fi
+if [ "${1:-}" = "--install" ]; then INSTALL="-p:Install=true"; fi
 for p in $(find . -name '*.csproj' -not -path '*/obj/*' | sort); do
 	dotnet build "$p" -c Release --nologo -v q $INSTALL
 done

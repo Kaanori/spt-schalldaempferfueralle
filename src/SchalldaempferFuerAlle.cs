@@ -1,34 +1,34 @@
 // ---------------------------------------------------------------
-//  Schalldaempfer fuer alle
+//  Suppressors for everyone
 //
-//  Passt die Werte ALLER Schalldaempfer gleichzeitig an - auch die,
-//  die andere Mods (WTT-Armory & Co.) erst nachtraeglich mitbringen.
-//  Je Wert ein Modus: aus (Original), Wert (fest setzen),
-//  Plus (Original + Zahl), Prozent (Original x (1 + Zahl/100)).
+//  Adjusts the values of ALL suppressors at once - including those
+//  that other mods (WTT-Armory & co.) only bring along later.
+//  One mode per value: aus (original), Wert (set fixed),
+//  Plus (original + number), Prozent (original x (1 + number/100)).
 //
-//  "Original" = der Wert, den der Schalldaempfer ohne diese Mod
-//  haette - samt den Aenderungen anderer Mods (z. B. SVM halbiert
-//  das Gewicht). Nur die festen Zahlen von BetterSuppressors werden
-//  zurueckgenommen: Er laeuft mit Prioritaet 1000, also BEVOR
-//  WTT-Armory & Co. (100002) ihre Schalldaempfer als Kopie von
-//  Grundspiel-Schalldaempfern anlegen - ohne Ruecknahme erben diese
-//  Kopien seine Zahlen, und Plus/Prozent rechneten darauf.
+//  "Original" = the value the suppressor would have without this mod
+//  - including changes by other mods (e.g. SVM halves
+//  the weight). Only BetterSuppressors' fixed numbers are
+//  reverted: it runs with priority 1000, i.e. BEFORE
+//  WTT-Armory & co. (100002) create their suppressors as copies of
+//  base game suppressors - without the revert these
+//  copies inherit its numbers, and Plus/Prozent would compute on top.
 //
-//  Zeitpunkte:
-//    a. VorBS (IOnLoad, Prioritaet 999): Werte sichern.
-//       NachBS (Prioritaet 1001): was BetterSuppressors an seinen
-//       sechs Werten geaendert hat, sofort zuruecknehmen.
-//    b. BeimStart  (IOnLoad, int.MaxValue = als Letztes): anwenden.
-//    c. Nachziehen (IHttpListener, einmalig bei der ersten Anfrage):
-//       alles, was nach dem Start noch dazukam.
-//  Das Original wird beim ersten Anwenden festgehalten und danach
-//  immer von dort gerechnet - Plus/Prozent wirken nie doppelt.
+//  Timing:
+//    a. VorBS (IOnLoad, priority 999): back up values.
+//       NachBS (priority 1001): immediately revert what BetterSuppressors
+//       changed in its six values.
+//    b. BeimStart  (IOnLoad, int.MaxValue = last): apply.
+//    c. Nachziehen (IHttpListener, once on the first request):
+//       everything that was added after startup.
+//  The original is recorded on first apply and afterwards
+//  always computed from there - Plus/Prozent never apply twice.
 //
-//  Einstellungen: config.json neben dieser DLL. Fehlt sie, werden
-//  wie bisher die config.json von BetterSuppressors, dann
-//  schalldaempfer.json, dann die eingebauten Standardwerte gelesen
-//  (alle sechs Werte im Modus "Wert") und daraus einmalig eine
-//  config.json angelegt - die Zahlen bleiben dieselben.
+//  Settings: config.json next to this DLL. If missing, as
+//  before the config.json of BetterSuppressors, then
+//  schalldaempfer.json, then the built-in defaults are read
+//  (all six values in mode "Wert") and a config.json is created
+//  from them once - the numbers stay the same.
 // ---------------------------------------------------------------
 using System.Globalization;
 using System.Text;
@@ -53,8 +53,8 @@ public record ModMetadata : IModMetadata
     public string Name { get; init; } = "Schalldaempfer fuer alle";
     public string Author { get; init; } = "Kaan";
     public List<string>? Contributors { get; init; } = new();
-    public SemanticVersioning.Version Version { get; init; } = new(1, 1, 0);
-    public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1");
+    public SemanticVersioning.Version Version { get; init; } = new(2, 0, 0);
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
     public bool HasPrepatcher { get; init; } = false;
     public List<string>? Incompatibilities { get; init; } = new();
     public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; } = new();
@@ -64,19 +64,19 @@ public record ModMetadata : IModMetadata
 
 public enum Modus { Aus, Wert, Plus, Prozent }
 
-/// <summary>Beschreibung eines einstellbaren Schalldaempfer-Werts.</summary>
+/// <summary>Description of an adjustable suppressor value.</summary>
 public sealed record Parameter(
-    string Name,                    // Schluessel in der config.json
-    string[] Aliase,                // weitere erlaubte Schluessel
+    string Name,                    // Key in config.json
+    string[] Aliase,                // other allowed keys
     Func<TemplateItemProperties, double?> Lesen,
     Action<TemplateItemProperties, double> Schreiben,
-    double Neutral,                 // Wert, wenn eine Vorlage ihn nicht hat
-    bool Ganzzahl,                  // im Spiel ein int-Feld -> runden
-    double StdMin, double StdMax,   // vorgeschlagene Grenzen
-    double HartMin, double HartMax, // darueber/darunter bricht es
+    double Neutral,                 // value if a template doesn't have it
+    bool Ganzzahl,                  // an int field in the game -> round
+    double StdMin, double StdMax,   // suggested limits
+    double HartMin, double HartMax, // above/below this it breaks
     string De, string En);
 
-/// <summary>Einstellung fuer einen Wert, wie sie aus der Datei kommt.</summary>
+/// <summary>Setting for one value, as it comes from the file.</summary>
 public sealed class Regel
 {
     public Modus Modus = Modus.Aus;
@@ -94,22 +94,22 @@ public sealed class Einstellungen
 
 public static class Arbeit
 {
-    // Basisklasse "Silencer" - daran haengen alle Schalldaempfervorlagen.
+    // Base class "Silencer" - all suppressor templates hang off it.
     public const string SchalldaempferBasis = "550aa4cd4bdc2dd8348b456c";
 
     private const string Kopf = "[Schalldaempfer fuer alle] ";
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    // Wirkung im Spiel belegt am Client (Assembly-CSharp, EFT.InventoryLogic):
-    //  - Ergonomics, Recoil, Accuracy, Velocity: Weapon summiert die Werte
-    //    aller Anbauteile (Prozentpunkte, Weapon.RecoilDelta /
+    // Effect in the game verified on the client (Assembly-CSharp, EFT.InventoryLogic):
+    //  - Ergonomics, Recoil, Accuracy, Velocity: Weapon sums the values
+    //    of all attachments (percentage points, Weapon.RecoilDelta /
     //    CenterOfImpactDelta / VelocityDelta).
-    //  - DurabilityBurn, HeatFactor, CoolFactor: Weapon multipliziert die
-    //    Faktoren aller Anbauteile (GetDurabilityLossOnShot,
+    //  - DurabilityBurn, HeatFactor, CoolFactor: Weapon multiplies the
+    //    factors of all attachments (GetDurabilityLossOnShot,
     //    GetShotOverheat, GetCurrentOverheat). 1 = neutral.
-    //  - Accuracy und Loudness sind im Client int-Felder (ModTemplate).
-    //  - Loudness zeigt der Client nur an; SAIN rechnet es auf die
-    //    Hoerweite der Bots drauf (BaseAudibleRange + Loudness).
+    //  - Accuracy and Loudness are int fields in the client (ModTemplate).
+    //  - Loudness is only displayed by the client; SAIN adds it onto the
+    //    bots' hearing range (BaseAudibleRange + Loudness).
     public static readonly Parameter[] Werte =
     {
         new("Ergonomics", Array.Empty<string>(),
@@ -159,7 +159,7 @@ public static class Arbeit
             "Weight in kg. Lower = lighter (weapon and inventory). Base-game originals 0.13 to 1.1."),
     };
 
-    // Standard ohne jede Datei = bisheriges Verhalten (Werte wie BetterSuppressors).
+    // Default without any file = previous behaviour (values as BetterSuppressors).
     private static readonly Dictionary<string, double> AltStandard = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Ergonomics"] = 0.0, ["DurabilityBurn"] = 1.0, ["HeatFactor"] = 0.90,
@@ -172,26 +172,26 @@ public static class Arbeit
         AllowTrailingCommas = true
     };
 
-    // BetterSuppressors' TypePriority (geprueft in BetterSuppressors.dll 1.0.0)
+    // BetterSuppressors' TypePriority (checked in BetterSuppressors.dll 1.0.0)
     public const int BsPrioritaet = 1000;
 
-    // Die sechs Werte, die BetterSuppressors fest setzt.
+    // The six values that BetterSuppressors sets to fixed numbers.
     private static readonly HashSet<string> BsWerte = new(StringComparer.OrdinalIgnoreCase)
     { "Ergonomics", "DurabilityBurn", "HeatFactor", "CoolFactor", "Accuracy", "Velocity" };
 
-    // Schnappschuss vor BetterSuppressors und die festgehaltenen
-    // Originale (Template-ID -> Wert je Parameter).
+    // Snapshot before BetterSuppressors and the recorded
+    // originals (template ID -> value per parameter).
     private static readonly Dictionary<string, double?[]> VorBs = new();
     private static readonly Dictionary<string, double?[]> Originale = new();
 
-    // Was BetterSuppressors geaendert hatte und zurueckgenommen wurde.
+    // What BetterSuppressors had changed and was reverted.
     public static readonly int[] BsZurueck = new int[Werte.Length];
     public static int BsVorlagen;
     private static readonly object Sperre = new();
     private static Einstellungen? _einstellungen;
 
     // ------------------------------------------------------------
-    //  Originale sichern
+    //  Back up originals
     // ------------------------------------------------------------
 
     private static IEnumerable<(string id, TemplateItemProperties eig)> Schalldaempfer(TemplateTable vorlagen)
@@ -212,7 +212,7 @@ public static class Arbeit
         return w;
     }
 
-    /// <summary>Zeitpunkt VorBS: Werte aller Schalldaempfer sichern.</summary>
+    /// <summary>Point VorBS: back up the values of all suppressors.</summary>
     public static void VorBsSichern(TemplateTable vorlagen)
     {
         lock (Sperre)
@@ -222,8 +222,8 @@ public static class Arbeit
         }
     }
 
-    /// <summary>Zeitpunkt NachBS: was BetterSuppressors an seinen sechs
-    /// Werten geaendert hat, auf den Stand davor zuruecksetzen.</summary>
+    /// <summary>Point NachBS: reset what BetterSuppressors changed in its six
+    /// values to the state before.</summary>
     public static void BsZuruecknehmen(TemplateTable vorlagen)
     {
         lock (Sperre)
@@ -248,8 +248,8 @@ public static class Arbeit
         }
     }
 
-    /// <summary>Haelt das Original eines Schalldaempfers beim ersten
-    /// Anwenden fest; spaeter wird immer von dort gerechnet.</summary>
+    /// <summary>Records a suppressor's original on the first
+    /// apply; later it is always computed from there.</summary>
     private static double?[] Original(string id, TemplateItemProperties eig)
     {
         if (!Originale.TryGetValue(id, out var o))
@@ -258,7 +258,7 @@ public static class Arbeit
     }
 
     // ------------------------------------------------------------
-    //  Einstellungen lesen
+    //  Read settings
     // ------------------------------------------------------------
 
     public static bool BetterSuppressorsDa =>
@@ -287,16 +287,16 @@ public static class Arbeit
                 using var doc = JsonDocument.Parse(File.ReadAllText(neu), Leseweise);
                 var e = AusJson(doc.RootElement, "config.json", logger);
                 if (e is not null) return e;
-                logger?.Error(Kopf + "config.json ist leer oder kein JSON-Objekt.");
+                logger?.Error(Kopf + "config.json is empty or not a JSON object.");
             }
             catch (Exception ex)
             {
-                logger?.Error(Kopf + "config.json unlesbar: " + ex.Message);
+                logger?.Error(Kopf + "config.json unreadable: " + ex.Message);
             }
-            // Bewusst laut und ohne die Datei zu ueberschreiben: weiter mit
-            // dem alten Weg, damit wenigstens die bisherigen Werte gelten.
+            // Deliberately loud and without overwriting the file: continue with
+            // the old way, so that at least the previous values apply.
             neuKaputt = true;
-            logger?.Error(Kopf + "config.json wird NICHT benutzt - es gelten die alten Quellen (siehe unten). Datei pruefen (Punkt als Dezimaltrennzeichen, Kommas, Anfuehrungszeichen).");
+            logger?.Error(Kopf + "config.json is NOT used - the old sources apply (see below). Check the file (dot as decimal separator, commas, quotation marks).");
         }
 
         var alt = AltLesen(logger, out bool altLesbar);
@@ -305,8 +305,8 @@ public static class Arbeit
         return alt;
     }
 
-    /// <summary>Bisheriger Weg: BetterSuppressors-config.json, dann
-    /// schalldaempfer.json, dann eingebaute Standardwerte.</summary>
+    /// <summary>Previous way: BetterSuppressors config.json, then
+    /// schalldaempfer.json, then built-in defaults.</summary>
     private static Einstellungen AltLesen(ISptLogger<BeimStart>? logger, out bool lesbar)
     {
         var geteilt = Pfad.GetFullPath(Pfad.Combine(EigenerOrdner, "..", "BetterSuppressors", "config.json"));
@@ -315,7 +315,7 @@ public static class Arbeit
 
         foreach (var (pfad, name) in new[]
                  {
-                     (geteilt, "config.json von BetterSuppressors"),
+                     (geteilt, "BetterSuppressors' config.json"),
                      (eigen, "schalldaempfer.json")
                  })
         {
@@ -324,23 +324,23 @@ public static class Arbeit
             {
                 using var doc = JsonDocument.Parse(File.ReadAllText(pfad), Leseweise);
                 if (doc.RootElement.ValueKind != JsonValueKind.Object)
-                    return AltesFormat(null, name + " war leer - eingebaute Standardwerte");
-                // Eine schalldaempfer.json darf auch schon das neue Format haben.
+                    return AltesFormat(null, name + " was empty - built-in defaults");
+                // A schalldaempfer.json may already use the new format.
                 var e = AusJson(doc.RootElement, name, logger);
                 if (e is not null) return e;
             }
             catch (Exception ex)
             {
                 lesbar = false;
-                logger?.Error(Kopf + name + " unlesbar (" + ex.Message + ") - eingebaute Standardwerte");
-                return AltesFormat(null, name + " unlesbar - eingebaute Standardwerte");
+                logger?.Error(Kopf + name + " unreadable (" + ex.Message + ") - built-in defaults");
+                return AltesFormat(null, name + " unreadable - built-in defaults");
             }
         }
 
-        return AltesFormat(null, "eingebaute Standardwerte (keine Datei gefunden)");
+        return AltesFormat(null, "built-in defaults (no file found)");
     }
 
-    /// <summary>Altes, flaches Format: sechs Zahlen, alle im Modus "Wert".</summary>
+    /// <summary>Old, flat format: six numbers, all in mode "Wert".</summary>
     private static Einstellungen AltesFormat(JsonElement? wurzel, string quelle)
     {
         var e = new Einstellungen { Quelle = quelle };
@@ -354,7 +354,7 @@ public static class Arbeit
                 r.Zahl = std;
                 if (wurzel is { } w && Feld(w, p.Name, p.Aliase) is { } f && Zahl(f) is { } z)
                     r.Zahl = z;
-                // Grenzen so weit, dass der alte Wert unveraendert durchgeht.
+                // Limits so wide that the old value passes through unchanged.
                 r.Min = Math.Min(r.Min, r.Zahl);
                 r.Max = Math.Max(r.Max, r.Zahl);
             }
@@ -363,14 +363,14 @@ public static class Arbeit
         return e;
     }
 
-    /// <summary>Liest neues oder altes Format. null = kein Objekt.</summary>
+    /// <summary>Reads new or old format. null = no object.</summary>
     private static Einstellungen? AusJson(JsonElement wurzel, string name, ISptLogger<BeimStart>? logger)
     {
         if (wurzel.ValueKind != JsonValueKind.Object) return null;
 
         var parameter = Feld(wurzel, "Parameter", new[] { "Parameters" });
         if (parameter is not { ValueKind: JsonValueKind.Object })
-            return AltesFormat(wurzel, name);   // flaches Format wie BetterSuppressors
+            return AltesFormat(wurzel, name);   // flat format like BetterSuppressors
 
         var e = new Einstellungen { Quelle = name };
         for (int i = 0; i < Werte.Length; i++)
@@ -380,7 +380,7 @@ public static class Arbeit
             e.Regeln[i] = r;
 
             if (Feld(parameter.Value, p.Name, p.Aliase) is not { ValueKind: JsonValueKind.Object } block)
-                continue;   // nicht aufgefuehrt = aus
+                continue;   // not listed = off
 
             var modusText = (Feld(block, "Modus", new[] { "Mode" }) is { ValueKind: JsonValueKind.String } m
                 ? m.GetString() : "aus") ?? "aus";
@@ -391,7 +391,7 @@ public static class Arbeit
                 case "plus": case "add": r.Modus = Modus.Plus; break;
                 case "prozent": case "percent": case "%": r.Modus = Modus.Prozent; break;
                 default:
-                    logger?.Error(Kopf + $"{name}: {p.Name} hat den unbekannten Modus \"{modusText}\" - bleibt aus. Erlaubt: aus, Wert, Plus, Prozent.");
+                    logger?.Error(Kopf + $"{name}: {p.Name} has the unknown mode \"{modusText}\" - stays off. Allowed: aus, Wert, Plus, Prozent.");
                     r.Modus = Modus.Aus;
                     break;
             }
@@ -400,7 +400,7 @@ public static class Arbeit
             if (zahlFeld is { } zf && Zahl(zf) is { } z) r.Zahl = z;
             else if (r.Modus != Modus.Aus)
             {
-                logger?.Error(Kopf + $"{name}: {p.Name} hat keine gueltige \"Zahl\" - bleibt aus.");
+                logger?.Error(Kopf + $"{name}: {p.Name} has no valid \"Zahl\" - stays off.");
                 r.Modus = Modus.Aus;
             }
 
@@ -408,25 +408,25 @@ public static class Arbeit
             if (Feld(block, "Max", Array.Empty<string>()) is { } ma && Zahl(ma) is { } max) r.Max = max;
             if (r.Min > r.Max)
             {
-                logger?.Warning(Kopf + $"{name}: {p.Name} Min ist groesser als Max - vertauscht.");
+                logger?.Warning(Kopf + $"{name}: {p.Name} Min is greater than Max - swapped.");
                 (r.Min, r.Max) = (r.Max, r.Min);
             }
             if (r.Min < p.HartMin)
             {
-                logger?.Warning(Kopf + $"{name}: {p.Name} Min {F(r.Min)} geht nicht, das Spiel braucht mindestens {F(p.HartMin)}.");
+                logger?.Warning(Kopf + $"{name}: {p.Name} Min {F(r.Min)} is not possible, the game needs at least {F(p.HartMin)}.");
                 r.Min = p.HartMin;
             }
             if (r.Max > p.HartMax) r.Max = p.HartMax;
         }
 
-        // Unbekannte Schluessel melden (Tippfehler sollen auffallen).
+        // Report unknown keys (typos should be noticed).
         foreach (var feld in parameter.Value.EnumerateObject())
         {
             if (feld.Name.StartsWith('_')) continue;
             bool bekannt = Werte.Any(p => string.Equals(p.Name, feld.Name, StringComparison.OrdinalIgnoreCase)
                                           || p.Aliase.Any(a => string.Equals(a, feld.Name, StringComparison.OrdinalIgnoreCase)));
             if (!bekannt)
-                logger?.Warning(Kopf + $"{name}: unbekannter Wert \"{feld.Name}\" wird ignoriert. Bekannt: {string.Join(", ", Werte.Select(p => p.Name))}.");
+                logger?.Warning(Kopf + $"{name}: unknown value \"{feld.Name}\" is ignored. Known: {string.Join(", ", Werte.Select(p => p.Name))}.");
         }
 
         Liste(wurzel, "Ausnahmen", new[] { "Exclude", "Exceptions" }, e.Ausnahmen);
@@ -461,7 +461,7 @@ public static class Arbeit
     }
 
     // ------------------------------------------------------------
-    //  config.json anlegen (einmalige Uebernahme der alten Werte)
+    //  Create config.json (one-time takeover of the old values)
     // ------------------------------------------------------------
 
     private static string F(double d) => d.ToString("0.####", Inv);
@@ -515,16 +515,16 @@ public static class Arbeit
         try
         {
             File.WriteAllText(pfad, sb.ToString(), new UTF8Encoding(false));
-            logger?.Success(Kopf + $"config.json angelegt, Werte uebernommen aus: {e.Quelle}. Ab jetzt gilt nur noch diese Datei.");
+            logger?.Success(Kopf + $"config.json created, values taken from: {e.Quelle}. From now on only this file counts.");
         }
         catch (Exception ex)
         {
-            logger?.Warning(Kopf + "config.json konnte nicht angelegt werden (" + ex.Message + ") - es gelten trotzdem die gelesenen Werte.");
+            logger?.Warning(Kopf + "config.json could not be created (" + ex.Message + ") - the values read still apply.");
         }
     }
 
     // ------------------------------------------------------------
-    //  Anwenden
+    //  Apply
     // ------------------------------------------------------------
 
     public static double? Ergebnis(Parameter p, Regel r, double? original)
@@ -542,13 +542,13 @@ public static class Arbeit
         if (p.Ganzzahl)
         {
             neu = Math.Round(neu, MidpointRounding.AwayFromZero);
-            // Gerundet nicht ueber eine gebrochene Grenze hinaus.
+            // Rounded, not beyond a fractional limit.
             if (neu < r.Min) neu = Math.Ceiling(r.Min);
             if (neu > r.Max) neu = Math.Floor(r.Max);
         }
         else
         {
-            neu = Math.Round(neu, 4);   // keine 0.30000000000000004
+            neu = Math.Round(neu, 4);   // no 0.30000000000000004
         }
         return neu;
     }
@@ -565,9 +565,9 @@ public static class Arbeit
         }
     }
 
-    /// <summary>Setzt die Werte auf jede Schalldaempfervorlage, immer vom
-    /// gesicherten Original aus. erledigt: Vorlagen, die schon einmal
-    /// bearbeitet wurden (wird ergaenzt).</summary>
+    /// <summary>Sets the values on every suppressor template, always from
+    /// the backed-up original. erledigt: templates that have been
+    /// processed before (is added to).</summary>
     public static Bericht Anwenden(TemplateTable vorlagen, Einstellungen e, HashSet<string> erledigt)
     {
         var b = new Bericht();
@@ -622,14 +622,14 @@ public static class Arbeit
                 Modus.Prozent => $"Prozent {(r.Zahl >= 0 ? "+" : "")}{F(r.Zahl)} %",
                 _ => "?"
             };
-            if (r.Modus != Modus.Aus) regel += $", Grenzen {F(r.Min)} .. {F(r.Max)}";
-            yield return $"  {Werte[i].Name,-15} [{regel}]: Original {Bereich(b.VorMin[i], b.VorMax[i])}  ->  jetzt {Bereich(b.NachMin[i], b.NachMax[i])}"
-                         + (BsZurueck[i] > 0 ? $"  (bei {BsZurueck[i]} die Zahl von BetterSuppressors zurueckgenommen)" : "");
+            if (r.Modus != Modus.Aus) regel += $", limits {F(r.Min)} .. {F(r.Max)}";
+            yield return $"  {Werte[i].Name,-15} [{regel}]: original {Bereich(b.VorMin[i], b.VorMax[i])}  ->  now {Bereich(b.NachMin[i], b.NachMax[i])}"
+                         + (BsZurueck[i] > 0 ? $"  (BetterSuppressors' value undone on {BsZurueck[i]})" : "");
         }
     }
 }
 
-/// <summary>Zeitpunkt a: Werte sichern, direkt VOR BetterSuppressors.</summary>
+/// <summary>Point a: back up values, right BEFORE BetterSuppressors.</summary>
 [Injectable(InjectionType.Singleton, TypePriority = Arbeit.BsPrioritaet - 1)]
 public class VorBetterSuppressors(TemplateTable vorlagen) : IOnLoad
 {
@@ -640,8 +640,8 @@ public class VorBetterSuppressors(TemplateTable vorlagen) : IOnLoad
     }
 }
 
-/// <summary>Zeitpunkt a: direkt NACH BetterSuppressors dessen feste Zahlen
-/// zuruecknehmen - bevor andere Mods Kopien davon anlegen.</summary>
+/// <summary>Point a: right AFTER BetterSuppressors, revert its fixed numbers
+/// - before other mods create copies of them.</summary>
 [Injectable(InjectionType.Singleton, TypePriority = Arbeit.BsPrioritaet + 1)]
 public class NachBetterSuppressors(TemplateTable vorlagen) : IOnLoad
 {
@@ -652,7 +652,7 @@ public class NachBetterSuppressors(TemplateTable vorlagen) : IOnLoad
     }
 }
 
-/// <summary>Zeitpunkt b: beim Serverstart, als letzter IOnLoad.</summary>
+/// <summary>Point b: at server start, as the last IOnLoad.</summary>
 [Injectable(InjectionType.Singleton)]
 public class BeimStart(
     ISptLogger<BeimStart> logger,
@@ -669,23 +669,23 @@ public class BeimStart(
 
             if (b.Gesamt == 0)
             {
-                logger.Warning("[Schalldaempfer fuer alle] Keine Schalldaempfervorlagen "
-                               + "gefunden - hat sich die Basisklasse geaendert?");
+                logger.Warning("[Schalldaempfer fuer alle] No suppressor templates "
+                               + "found - has the base class changed?");
                 return Task.CompletedTask;
             }
 
-            logger.Success($"[Schalldaempfer fuer alle] Start: {b.Gesamt} Schalldaempfer, {b.Bearbeitet} angepasst"
-                           + (b.Uebersprungen > 0 ? $", {b.Uebersprungen} ausgenommen" : "")
-                           + $" ({b.Geaendert} davon weichen jetzt vom Original ab). Quelle: {e.Quelle}.");
+            logger.Success($"[Schalldaempfer fuer alle] Start: {b.Gesamt} suppressors, {b.Bearbeitet} adjusted"
+                           + (b.Uebersprungen > 0 ? $", {b.Uebersprungen} excluded" : "")
+                           + $" ({b.Geaendert} of them now differ from the original). Source: {e.Quelle}.");
             foreach (var z in Arbeit.Zeilen(e, b)) logger.Info("[Schalldaempfer fuer alle] " + z);
 
             if (Arbeit.BsVorlagen > 0)
-                logger.Info($"[Schalldaempfer fuer alle] BetterSuppressors hatte {Arbeit.BsVorlagen} Schalldaempfer fest gesetzt - "
-                            + "gleich danach zurueckgenommen, gerechnet wird mit den Werten von davor. "
-                            + "Neben dieser Mod ist BetterSuppressors ueberfluessig.");
+                logger.Info($"[Schalldaempfer fuer alle] BetterSuppressors had set {Arbeit.BsVorlagen} suppressors to fixed values - "
+                            + "undone right afterwards, the values from before are used. "
+                            + "With this mod, BetterSuppressors is unnecessary.");
             else if (Arbeit.BetterSuppressorsDa)
-                logger.Warning("[Schalldaempfer fuer alle] BetterSuppressors ist installiert, aber seine Aenderungen waren "
-                               + "nicht zu erkennen (andere Version/Prioritaet?). Plus/Prozent rechnen dann auf seine Zahlen.");
+                logger.Warning("[Schalldaempfer fuer alle] BetterSuppressors is installed, but its changes could "
+                               + "not be detected (different version/priority?). Plus/Prozent then work on its numbers.");
         }
         catch (Exception ex)
         {
@@ -696,9 +696,9 @@ public class BeimStart(
     }
 }
 
-/// <summary>Zeitpunkt c: einmalig bei der ersten Client-Anfrage, damit
-/// auch Vorlagen erwischt werden, die nach dem Serverstart dazukamen.
-/// Beantwortet selbst nie eine Anfrage.</summary>
+/// <summary>Point c: once on the first client request, to also
+/// catch templates added after server start.
+/// Never answers a request itself.</summary>
 [Injectable(InjectionType.Singleton)]
 public class Nachziehen(
     ISptLogger<Nachziehen> logger,
@@ -708,7 +708,7 @@ public class Nachziehen(
 
     public bool CanHandle(HttpContext context)
     {
-        // Interlocked: der Server darf mehrere Anfragen gleichzeitig pruefen.
+        // Interlocked: the server may check several requests at once.
         if (Interlocked.Exchange(ref _erledigt, 1) == 0)
         {
             try
@@ -720,32 +720,32 @@ public class Nachziehen(
 
                 if (neu > 0)
                 {
-                    logger.Success($"[Schalldaempfer fuer alle] Nachgezogen: {neu} von {b.Gesamt} "
-                                   + "Schalldaempfern kamen erst nach dem Serverstart dazu und sind jetzt auch angepasst.");
+                    logger.Success($"[Schalldaempfer fuer alle] Caught up: {neu} of {b.Gesamt} "
+                                   + "suppressors were added only after server start and are now adjusted too.");
                     foreach (var z in Arbeit.Zeilen(e, b)) logger.Info("[Schalldaempfer fuer alle] " + z);
                 }
                 else
                 {
-                    logger.Info($"[Schalldaempfer fuer alle] Nachgezogen: nichts offen, "
-                                + $"alle {b.Bearbeitet} waren schon angepasst.");
+                    logger.Info($"[Schalldaempfer fuer alle] Caught up: nothing left, "
+                                + $"all {b.Bearbeitet} were already adjusted.");
                 }
 
-                // Listen-IDs, die es gar nicht gibt (Tippfehler?)
+                // List IDs that don't exist at all (typos?)
                 var bekannt = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var (id, v) in vorlagen.Items)
                     if (v.Parent == Arbeit.SchalldaempferBasis) bekannt.Add(id.ToString());
                 var fremd = e.Ausnahmen.Concat(e.NurDiese).Where(id => !bekannt.Contains(id)).ToList();
                 if (fremd.Count > 0)
-                    logger.Warning("[Schalldaempfer fuer alle] Diese IDs aus Ausnahmen/NurDiese sind keine Schalldaempfer: "
+                    logger.Warning("[Schalldaempfer fuer alle] These IDs from Ausnahmen/NurDiese are not suppressors: "
                                    + string.Join(", ", fremd));
             }
             catch (Exception ex)
             {
-                logger.Error("[Schalldaempfer fuer alle] Nachziehen fehlgeschlagen: " + ex.Message);
+                logger.Error("[Schalldaempfer fuer alle] Catch-up failed: " + ex.Message);
             }
         }
 
-        return false;   // immer: diese Mod beantwortet keine Anfragen
+        return false;   // always: this mod answers no requests
     }
 
     public Task HandleAsync(MongoId sessionId, HttpContext context,
