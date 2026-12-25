@@ -1,6 +1,58 @@
 # SchalldaempferFuerAlle (suppressors for all)
 
-Adjusts the values of **all** suppressors at once – including those that other mods (WTT-Armory & co.) only add to the database later. For every value you choose **how** it is changed: not at all, set to a fixed number, added to, or by percent.
+**Change the values of all suppressors at once**, including those that other mods (WTT-Armory & co.) add later. For every value you choose **how** it is changed: not at all, set to a fixed number, added to, or by percent.
+
+## Features
+
+| Feature | What it does |
+|---|---|
+| **Really all suppressors** | Also catches suppressors from mods that load later |
+| **Four ways to change a value** | Off, fixed number, plus or percent, with a lower and upper limit |
+| **Exceptions** | Leave single suppressors alone, or change only the ones you list |
+| **Always from the original** | Plus and percent are never applied twice |
+| **Replaces BetterSuppressors** | It is no longer needed. If it is still installed, its numbers are taken back |
+
+**Why not just BetterSuppressors?** It only catches part of them. Measured on SPT 4.1: **76 of 112** suppressors; the missing ones come from **WTT-Armory**, which loads later. It can also only set fixed values.
+
+## Settings
+
+`SPT_Runtime/user/mods/SchalldaempferFuerAlle/config.json`. The file is created on the first server start and contains a short guide in English and German. Restart the server after editing.
+
+One block per value:
+
+```json
+"Recoil": { "Modus": "Prozent", "Zahl": 50, "Min": -50, "Max": 50 }
+```
+
+| Mode (`Modus`) | Result |
+|---|---|
+| `aus` / `off` | original value |
+| `Wert` / `set` | `Zahl` as a fixed value |
+| `Plus` / `add` | original + `Zahl` |
+| `Prozent` / `percent` | original × (1 + `Zahl`/100) |
+
+- **`Min` / `Max`** limit the result.
+- **Percent keeps the sign:** ergonomics −20 with −50 % gives −10 (better); recoil −6 with +50 % gives −9 (better).
+- **`Ausnahmen`** (exceptions): template IDs that keep their original values.
+- **`NurDiese`** (only these): if not empty, **only** these IDs are changed.
+
+### Values you can change
+
+| Value | better is | base game | effect in game |
+|---|---|---|---|
+| `Ergonomics` | higher | −30 … −2 | sum over all attachments |
+| `Recoil` | lower | −15 … −1 % | sum, never below −100 |
+| `Accuracy` | higher | −5 … +1 % | sum, whole number in the client |
+| `Velocity` | higher | 0.2 … 1.2 % | muzzle velocity |
+| `Loudness` | lower | −39 … 0 | only with SAIN: bots' hearing range |
+| `DurabilityBurn` | lower | 1.2 … 2.15 | factor, wear per shot |
+| `HeatFactor` | lower | 1.05 … 1.34 | factor, heat per shot |
+| `CoolFactor` | **higher** | 1.0 … 1.2 | factor, cooling (below 1 = slower!) |
+| `Weight` | lower | 0.13 … 1.1 kg | weight |
+
+The exact ranges of all suppressors (191 with WTT-Armory) are written to the server log after every start (`Original … -> now …`).
+
+---
 
 ## How this mod was made (AI disclosure)
 
@@ -27,52 +79,20 @@ bug, please open an [issue](https://github.com/Kaanori/spt-schalldaempferfuerall
 
 Delete the mod's files from `SPT_Runtime/user/mods/SchalldaempferFuerAlle/` (settings: `BepInEx/config/` for client mods) and restart the SPT server.
 
-## Why this is needed
+---
 
-**BetterSuppressors** only catches part of them – measured on SPT 4.1: **76 of 112** suppressors; the missing ones come from **WTT-Armory**, which loads later. It can also only set fixed values. This mod does everything itself; **BetterSuppressors is no longer needed** (if it is still installed, its numbers are taken back).
+## How it works
 
-## Settings: `config.json` next to the DLL
+**Original** means the value a suppressor would have without this mod, including other mods' changes (e.g. SVM halving weight). The mod works in several passes while the server starts (`IOnLoad`):
 
-    SPT_Runtime/user/mods/SchalldaempferFuerAlle/config.json
-
-The file is created on the first server start and contains a short guide in English and German. One block per value:
-
-    "Recoil": { "Modus": "Prozent", "Zahl": 50, "Min": -50, "Max": 50 }
-
-| Mode (`Modus`) | Result |
-|---|---|
-| `aus` / `off` | original value |
-| `Wert` / `set` | `Zahl` as a fixed value |
-| `Plus` / `add` | original + `Zahl` |
-| `Prozent` / `percent` | original × (1 + `Zahl`/100) |
-
-`Min`/`Max` limit the result. Percent keeps the sign: ergonomics −20 with −50 % gives −10 (better); recoil −6 with +50 % gives −9 (better).
-`Ausnahmen` (exceptions): template IDs that keep their original values. `NurDiese` (only these): if not empty, **only** these IDs are changed.
-Restart the server after editing.
-
-**Original** = the value a suppressor would have without this mod, including other mods' changes (e.g. SVM halving weight). Plus/percent are always calculated from that original, never twice.
-
-| Value | better is | base game | effect in game |
-|---|---|---|---|
-| `Ergonomics` | higher | −30 … −2 | sum over all attachments |
-| `Recoil` | lower | −15 … −1 % | sum, never below −100 |
-| `Accuracy` | higher | −5 … +1 % | sum, whole number in the client |
-| `Velocity` | higher | 0.2 … 1.2 % | muzzle velocity |
-| `Loudness` | lower | −39 … 0 | only with SAIN: bots' hearing range |
-| `DurabilityBurn` | lower | 1.2 … 2.15 | factor, wear per shot |
-| `HeatFactor` | lower | 1.05 … 1.34 | factor, heat per shot |
-| `CoolFactor` | **higher** | 1.0 … 1.2 | factor, cooling (below 1 = slower!) |
-| `Weight` | lower | 0.13 … 1.1 kg | weight |
-
-The exact ranges of all suppressors (191 with WTT-Armory) are written to the server log after every start (`Original … -> now …`).
+1. **999:** save all suppressor values
+2. **1001:** take back BetterSuppressors' fixed numbers (WTT creates many suppressors as copies of base-game ones)
+3. **Last:** apply the settings
+4. **First client request:** once more for anything added even later
 
 ## Upgrading from 1.0.0
 
 Without a `config.json` the mod reads BetterSuppressors' `config.json` (if present), then `schalldaempfer.json`, then built-in defaults (Ergonomics 0, DurabilityBurn 1.0, HeatFactor 0.90, CoolFactor 0.92, Accuracy 6, Velocity 6 – mode `set`; Recoil, Loudness, Weight `off`) and creates `config.json` **once** from that – the numbers stay exactly the same as in 1.0.0. A broken `config.json` is reported loudly in the log and never overwritten.
-
-## How it works
-
-`IOnLoad` passes: **999** save all suppressor values · **1001** take back BetterSuppressors' fixed numbers (WTT creates many suppressors as copies of base-game ones) · **last** apply the settings · **first client request** once more for anything added even later.
 
 ## Building from source
 
